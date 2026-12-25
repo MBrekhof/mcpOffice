@@ -28,6 +28,7 @@ public class ToolSurfaceTests
             "pdf_find_text",
             "pdf_get_metadata",
             "pdf_get_outline",
+            "pdf_ocr_text",
             "pdf_read_layout",
             "pdf_read_text",
             "pdf_render_page",

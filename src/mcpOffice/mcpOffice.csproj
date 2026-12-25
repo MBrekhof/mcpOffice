@@ -12,10 +12,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="DevExpress.Docs.Ocr" Version="26.2.3" />
     <PackageReference Include="DevExpress.Document.Processor" Version="26.2.3" />
     <PackageReference Include="DevExpress.RichEdit.Export" Version="26.2.3" />
     <PackageReference Include="Markdig" Version="1.1.3" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.7" />
+    <!-- Native ONNX Runtime for DevExpress.Docs.Ocr, which ships only the managed half. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
     <PackageReference Include="ModelContextProtocol" Version="1.2.0" />
     <PackageReference Include="OpenMcdf" Version="3.1.4" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />

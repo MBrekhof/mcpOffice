@@ -7,6 +7,15 @@ namespace McpOffice.Services.Pdf;
 
 public sealed class PdfDocumentService : IPdfDocumentService
 {
+    // Measured on Dutch report pages: 150 dpi reads as many words right as 200 or 300, in less memory.
+    private const float OcrDpi = 150;
+    // Longest side of an OCR page image, in pixels: an A0 drawing at 150 dpi would be 5,000 x 7,000.
+    private const double OcrMaxPixels = 4096;
+    private const double LowConfidence = 0.8;
+    private const int MaxLowConfidenceWords = 50;
+    // A scan can still carry a stamped page number or footer, so "no text at all" is too strict.
+    private const int MaxTextOnScan = 200;
+
     public PdfDocumentMetadata GetMetadata(string path)
     {
         PathGuard.RequireExists(path);
@@ -61,6 +70,7 @@ public sealed class PdfDocumentService : IPdfDocumentService
             var wordsByPage = preserveLayout ? CollectWords(processor, wanted, includeFontInfo: false) : null;
 
             var pages = new List<PdfPageText>();
+            var scannedPages = new List<int>();
             var total = 0;
             var truncated = false;
 
@@ -71,7 +81,6 @@ public sealed class PdfDocumentService : IPdfDocumentService
                     : processor.GetPageText(pageNumber);
 
                 text ??= string.Empty;
-
                 if (total + text.Length > maxChars)
                 {
                     var remaining = maxChars - total;
@@ -87,9 +96,50 @@ public sealed class PdfDocumentService : IPdfDocumentService
 
                 pages.Add(new PdfPageText(pageNumber, text, text.Length));
                 total += text.Length;
+
+                if (text.Count(c => !char.IsWhiteSpace(c)) <= MaxTextOnScan && LooksScanned(processor, pageNumber))
+                {
+                    scannedPages.Add(pageNumber);
+                }
             }
 
-            return new PdfTextResult(pageCount, pages, total, truncated);
+            return new PdfTextResult(pageCount, pages, total, truncated, scannedPages);
+        });
+    }
+
+    public PdfOcrResult OcrText(string path, string? pageRange, bool preserveLayout, int maxPages)
+    {
+        PathGuard.RequireExists(path);
+
+        if (maxPages <= 0)
+        {
+            throw ToolError.RangeTooLarge("maxPages", maxPages, 1);
+        }
+
+        return Read(path, processor =>
+        {
+            var pageCount = processor.Document.Pages.Count;
+            var wanted = PageRange.Parse(pageRange, pageCount);
+
+            var pages = wanted.Take(maxPages).Select(pageNumber =>
+            {
+                var box = processor.Document.Pages[pageNumber - 1].CropBox;
+                var dpi = (float)Math.Min(OcrDpi, OcrMaxPixels * 72 / Math.Max(box.Width, box.Height));
+                using var image = processor.CreateDXBitmap(pageNumber, PdfPageRenderingParameters.CreateWithResolution(dpi));
+                var (words, prose) = OcrReader.Read(image);
+                var text = preserveLayout
+                    ? LayoutTextRenderer.Render(LineGrouper.Group(pageNumber, words.Select(w => w.Box).ToArray()))
+                    : prose;
+
+                return new PdfOcrPage(
+                    pageNumber,
+                    text,
+                    text.Length,
+                    words.Min(w => w.Confidence) is { } lowest ? Round(lowest) : null,
+                    words.Where(w => w.Confidence < LowConfidence).OrderBy(w => w.Confidence).Take(MaxLowConfidenceWords).Select(w => w.Box.Text).ToArray());
+            }).ToArray();
+
+            return new PdfOcrResult(pageCount, pages, wanted.Count > maxPages);
         });
     }
 
@@ -394,6 +444,33 @@ public sealed class PdfDocumentService : IPdfDocumentService
         }
 
         return byPage;
+    }
+
+    /// <summary>
+    /// True when images cover more than half the page. Summed, because some scanners store a page as
+    /// a stack of strips. Only called for pages with little text: it decodes the images. This is a hint,
+    /// so an image that cannot be decoded must not fail the text read.
+    /// </summary>
+    private static bool LooksScanned(PdfDocumentProcessor processor, int pageNumber)
+    {
+        var page = processor.Document.Pages[pageNumber - 1].CropBox;
+        var covered = 0.0;
+        try
+        {
+            foreach (var image in processor.GetImagesInfo(new PdfDocumentArea(pageNumber, page)))
+            {
+                using (image)
+                {
+                    covered += Math.Abs(image.Bounds.Width * image.Bounds.Height);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        return covered > page.Width * page.Height / 2;
     }
 
     /// <summary>

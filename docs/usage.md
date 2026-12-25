@@ -144,7 +144,8 @@ Excel macro tools:
 PDF read tools:
 
 - `pdf_get_metadata(path)`: returns document properties, PDF version, permission flags, bookmark count, and per-page `{pageNumber, width, height, rotation}` in points (1/72 inch).
-- `pdf_read_text(path, pageRange?, preserveLayout=false, maxChars=200000)`: returns text per page. With `preserveLayout=true` the page is rebuilt as a fixed-width grid — the equivalent of `pdftotext -layout` — which is what keeps a column report readable; leave it off for prose.
+- `pdf_read_text(path, pageRange?, preserveLayout=false, maxChars=200000)`: returns text per page. With `preserveLayout=true` the page is rebuilt as a fixed-width grid — the equivalent of `pdftotext -layout` — which is what keeps a column report readable; leave it off for prose. `scannedPages[]` lists returned pages that are mostly an image with little or no text.
+- `pdf_ocr_text(path, pageRange?, preserveLayout=true, maxPages=5)`: recognises text on scanned pages with a local model. Returns `{pageCount, pages:[{pageNumber, text, charCount, minConfidence, lowConfidenceWords}], truncated}`. Check units, uncertainties and critical numbers against `pdf_render_page`: `µg/l` comes back as `ug/l`, `10³` as `103` and `≤ 0,5` as `S0,5`.
 - `pdf_read_layout(path, pageRange?, granularity="line", includeFontInfo=false, maxWords=50000)`: returns positioned text. `granularity="word"` gives one entry per word, `"line"` groups words into visual lines.
 - `pdf_find_text(path, query, caseSensitive=false, wholeWords=false, maxResults=500)`: returns every match with page and bounding box.
 - `pdf_get_outline(path)`: returns the bookmark tree; empty when the PDF has none.

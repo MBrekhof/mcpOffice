@@ -16,13 +16,24 @@ public static class PdfTools
         => Service.GetMetadata(path);
 
     [McpServerTool(Name = "pdf_read_text")]
-    [Description("Extracts text per page. Set preserveLayout=true to rebuild the page as a fixed-width grid (like pdftotext -layout) so column-based reports stay aligned and sliceable by character position; leave it false for prose, which is faster. Returns {pageCount, pages:[{pageNumber, text, charCount}], charCount, truncated}. maxChars caps the total and sets truncated.")]
+    [Description("Extracts text per page. Set preserveLayout=true to rebuild the page as a fixed-width grid (like pdftotext -layout) so column-based reports stay aligned and sliceable by character position; leave it false for prose, which is faster. Returns {pageCount, pages:[{pageNumber, text, charCount}], charCount, truncated, scannedPages}. maxChars caps the total and sets truncated. scannedPages lists returned pages that are mostly an image with little or no text: read those with pdf_ocr_text.")]
     public static object PdfReadText(
         [Description("Absolute path to the .pdf file")] string path,
         [Description("Pages to read: '1', '2-5', '1,3,7-9', '5-' (to the end). Omit for every page.")] string? pageRange = null,
         [Description("Rebuild the fixed-width column layout instead of returning content-stream order. Use for tabular/monospaced reports.")] bool preserveLayout = false,
         [Description("Maximum characters to return across all pages. Prevents accidental huge reads.")] int maxChars = 200000)
         => Service.ReadText(path, pageRange, preserveLayout, maxChars);
+
+    [McpServerTool(Name = "pdf_ocr_text")]
+    [Description("Recognises text on scanned (image-only) PDF pages with a local model; nothing leaves the machine. Use it for pages that pdf_read_text reports in scannedPages, or for a page whose table is a picture inside normal text: real text is read exactly by pdf_read_text, while OCR is a guess (about nine in ten words come back exact; the rest mostly lack the space between two words). Sideways scans and tilts up to about 5 degrees are straightened; text running in a second direction is lost. " +
+        "LIMITS: printed text in Latin script; the model has no ≤, ≥, ², ³, ×, µ, ±, ö, ó, á or ñ and returns a look-alike, often without flagging it: 10³ becomes 103, ≤ 0,5 becomes S0,5, µg/l becomes ug/l, ± becomes t or +. Check detection limits, exponents, units, uncertainties and which value belongs to which row against pdf_render_page before relying on them. " +
+        "Returns {pageCount, pages:[{pageNumber, text, charCount, minConfidence, lowConfidenceWords}], truncated}; lowConfidenceWords (below 0.8, least certain first, at most 50 a page) are the likeliest misreads. About a second per page.")]
+    public static object PdfOcrText(
+        [Description("Absolute path to the .pdf file")] string path,
+        [Description("Pages to read: '1', '2-5', '1,3,7-9', '5-' (to the end). Omit for every page.")] string? pageRange = null,
+        [Description("true (default) returns a fixed-width grid that keeps table rows and columns aligned. Pass false for multi-column prose: text then comes block by block in reading order.")] bool preserveLayout = true,
+        [Description("Maximum pages to recognise in one call; truncated=true when more were asked for. Continue with pageRange.")] int maxPages = 5)
+        => Service.OcrText(path, pageRange, preserveLayout, maxPages);
 
     [McpServerTool(Name = "pdf_read_layout")]
     [Description("Returns positioned text: every word (or visual line) with x/y/width/height in PDF points, origin at the TOP-left of the page so sorting by y ascending is reading order. Use this when you need to know which column a value sits in - PDF itself stores no lines or columns, so granularity='line' groups words by vertical position. maxWords caps the walk and sets truncated.")]

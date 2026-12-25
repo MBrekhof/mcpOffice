@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Windows x64 only (see ARCHITECTURE.md). Without this every build copies the ONNX Runtime and
+         SkiaSharp binaries for eleven platforms: 600 MB per output folder. The output path stays
+         bin\<config>\net10.0, which .mcp.json and ServerHarness point at. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+</Project>

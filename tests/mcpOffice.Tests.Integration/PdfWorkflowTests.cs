@@ -85,6 +85,30 @@ public class PdfWorkflowTests
         }
     }
 
+    /// <summary>Proves the native ONNX Runtime loads in the server process itself, not just under the test host.</summary>
+    [Fact]
+    public async Task Ocr_a_page_via_stdio()
+    {
+        var md = TempPath(".md");
+        var pdf = TempPath(".pdf");
+        try
+        {
+            File.WriteAllText(md, "# Analyserapport");
+            await using var harness = await ServerHarness.StartAsync();
+            await CallTextAsync(harness, "word_convert", new Dictionary<string, object?> { ["inputPath"] = md, ["outputPath"] = pdf });
+
+            var json = await CallTextAsync(harness, "pdf_ocr_text", new Dictionary<string, object?> { ["path"] = pdf });
+
+            Assert.Contains("Analyserapport", json);
+            Assert.Contains("minConfidence", json);
+        }
+        finally
+        {
+            DeleteIfExists(md);
+            DeleteIfExists(pdf);
+        }
+    }
+
     private static async Task<string> CallTextAsync(
         ServerHarness harness,
         string toolName,
