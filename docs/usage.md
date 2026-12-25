@@ -123,6 +123,7 @@ Excel read tools:
 - `excel_get_metadata(path)`: returns workbook document properties + sheet count.
 - `excel_list_defined_names(path)`: returns workbook + sheet-scoped names with `refersTo`, `comment`, `isHidden`.
 - `excel_list_formulas(path, sheetName?, includeValues=false, maxFormulas=10000)`: returns formula cells with optional cached values; raises `range_too_large` when capped.
+- `excel_find(path, query, sheetName?, includeFormulas=true, matchCase=false, wholeCell=false, maxResults=100)`: finds an id, label, date (`2026-12-26`), error value or formula fragment anywhere in the workbook. Returns `{matches:[{sheet, address, value, formula}], totalMatches, truncated}`; `totalMatches` counts every hit. Plain text, no wildcards; searches the values Excel last saved.
 - `excel_get_structure(path, includeSheets=true, includeFormulaCounts=true, includeDefinedNames=true)`: returns a workbook-level rollup with optional per-sheet detail.
 
 Excel write tools:
