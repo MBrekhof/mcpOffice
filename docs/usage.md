@@ -3,13 +3,13 @@
 ## Requirements
 
 - .NET 10 SDK
-- DevExpress 26.1 installed locally
+- DevExpress 26.2 installed locally
 - DevExpress license file kept outside source control
 
 This repo currently restores DevExpress packages from the local offline package source installed at:
 
 ```text
-C:\Program Files\DevExpress 26.1\Components\System\Components\packages
+C:\Program Files\DevExpress 26.2\Components\System\Components\packages
 ```
 
 ## Build And Test
