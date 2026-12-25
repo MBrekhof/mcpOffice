@@ -35,6 +35,28 @@ public class ConvertTests
     }
 
     [Fact]
+    public void Convert_to_txt_is_utf8_without_bom()
+    {
+        var input = Path.Combine(Path.GetTempPath(), $"mcpoffice-convert-{Guid.NewGuid():N}.md");
+        var output = Path.ChangeExtension(input, ".txt");
+        try
+        {
+            File.WriteAllText(input, "Lood 0,53 ± 0,02 µg/l, coördinatie Łódź, m², €", Encoding.UTF8);
+
+            new WordDocumentService().Convert(input, output, format: null);
+
+            var bytes = File.ReadAllBytes(output);
+            Assert.NotEqual(0xEF, bytes[0]);
+            Assert.Contains("Lood 0,53 ± 0,02 µg/l, coördinatie Łódź, m², €", new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes));
+        }
+        finally
+        {
+            DeleteIfExists(input);
+            DeleteIfExists(output);
+        }
+    }
+
+    [Fact]
     public void Convert_accepts_explicit_markdown_format()
     {
         var input = CreateInputDocument();
