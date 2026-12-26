@@ -2,26 +2,19 @@
 
 ## Where Things Stand
 
-Six PRs are open, none merged. `main` is still on DevExpress 26.1.6. Keep the 26.1 installation until #32 is merged; `main` restores from it.
+Everything is merged to `main` (PRs #31 to #36, 2026-12-26) and the feature branches are deleted.
 
-| PR | Branch | What | Merge |
-|----|--------|------|-------|
-| #32 | `chore/devexpress-26.2.3` | DevExpress 26.1.6 → 26.2.3; `.txt` export pinned to UTF-8 | first |
-| #33 | `fix/word-headers` | `word_mail_merge` / `word_find_replace` reach headers, footers, notes and text boxes | after #32 |
-| #34 | `feat/pdf-ocr` | `pdf_ocr_text`, and `scannedPages` in `pdf_read_text` | after #32 |
-| #35 | `feat/excel-find` | `excel_find`, and this handoff | after #34 |
-| #36 | `feat/word-read-scope` | `word_read_markdown` / `word_read_structured` read by section or in parts (WORD-004) | after #33 |
-| #31 | `docs/readme-buttons-survive` | README only | any time |
+- **DevExpress 26.2.3** (CHORE-002). `main` no longer restores from the 26.1 installation, so 26.1 may go as far as this repo is concerned.
+- **`pdf_ocr_text`** (PDF-002) and `scannedPages` in `pdf_read_text`; **`excel_find`** (EXCEL-003).
+- **`word_mail_merge` / `word_find_replace`** reach headers, footers, notes and text boxes (WORD-006).
+- **`word_read_markdown` / `word_read_structured`** read by section or in parts (WORD-004). A call with only `path` on a long document returns the first 30,000 characters.
 
-After a squash merge, retarget the next PR to `main` and rebase its branch: `git rebase --onto origin/main <old base> <branch>`.
-
-**Tool surface:** 42 tools once everything is merged. **Build:** 0 warnings.
+**Tool surface:** 42 tools. **Tests:** 782 unit + 25 integration, 0 warnings.
 
 ## Waiting for Martin
 
-- **Merge the PRs** in the order above.
-- **Live acceptance of #33 and #36** through the `office` MCP server: merge, build, then `/mcp`. The upgrade, `pdf_ocr_text` and `excel_find` were accepted live on 2026-12-26; OCR ran on a page image tilted by hand, not on a paper scan.
-- **Share redeploy.** The share still runs 26.1.6 with 40 tools. A 26.2.3 build is about 306 MB; `libSkiaSharp.pdb` (99 MB) can be left out.
+- **Live acceptance of WORD-004 and WORD-006:** `main` is built; run `/mcp`, then Claude checks both through the `office` server. The upgrade, `pdf_ocr_text` and `excel_find` were accepted live on 2026-12-26; OCR ran on a page image tilted by hand, not on a paper scan.
+- **Share redeploy**, approved on 2026-12-26 for after that check. The share still runs 26.1.6 with 40 tools. `dev-san-001` did not resolve from this machine that day, so it needs the WLN network. A 26.2.3 build is about 305 MB; `libSkiaSharp.pdb` (99 MB) can be left out.
 
 ## What the Upgrade Changed
 
@@ -39,7 +32,6 @@ After a squash merge, retarget the next PR to `main` and rebase its branch: `git
 ## Next Up
 
 - **WORD-008**: headers and notes are still missing from `word_read_markdown`.
-- After #36 is merged: add the WORD-004 row to `docs/reviews/summary.md`. That file is only on #34 and #35.
 - **WORD-007**: targeted editing of an existing Word document. Needs a design.
 - **EXCEL-004**: Excel to PDF. **PDF-007**: read PDF form fields and annotations.
 - Older: WORD-005, VBA-009, VBA-010, CHORE-001, PDF-001.
