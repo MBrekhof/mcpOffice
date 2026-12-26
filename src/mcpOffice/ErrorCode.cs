@@ -10,6 +10,8 @@ public static class ErrorCode
     public const string IndexOutOfRange = "index_out_of_range";
     public const string SheetNotFound = "sheet_not_found";
     public const string RangeTooLarge = "range_too_large";
+    public const string HeadingNotFound = "heading_not_found";
+    public const string HeadingAmbiguous = "heading_ambiguous";
     public const string MergeFieldMissing = "merge_field_missing";
     public const string IoError = "io_error";
     public const string InternalError = "internal_error";

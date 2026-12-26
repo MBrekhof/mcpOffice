@@ -39,7 +39,8 @@ public class BlockSerializationTests
             [new HeadingBlock(1, "Titel"), new ParagraphBlock([new Run("Tekst", false, false, null)])],
             [],
             [],
-            new DocumentMetadata(null, null, null, null, null, null, null, 1, 1, 2));
+            new DocumentMetadata(null, null, null, null, null, null, null, 1, 1, 2),
+            2, false, null);
 
         var json = JsonSerializer.Serialize(document, WireOptions);
 

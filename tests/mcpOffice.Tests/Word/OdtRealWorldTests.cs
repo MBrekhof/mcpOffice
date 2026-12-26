@@ -46,6 +46,30 @@ public class OdtRealWorldTests
         Assert.Contains("# ", markdown);
     }
 
+    /// <summary>76,541 characters as one text, which Claude Code refuses (WORD-004).</summary>
+    [Fact]
+    public void Real_word_exported_odt_can_be_read_in_full_by_section()
+    {
+        if (SampleMissing)
+        {
+            return;
+        }
+
+        var service = new WordDocumentService();
+        var whole = service.ReadAsMarkdown(SamplePath, maxChars: int.MaxValue);
+        Assert.True(whole.Length > WordReadScope.DefaultMaxChars);
+
+        var firstPart = service.ReadAsMarkdown(SamplePath);
+        Assert.InRange(firstPart.Length, 1000, WordReadScope.DefaultMaxChars + 200);
+        Assert.Contains("[truncated: characters 0-", firstPart);
+
+        var sections = service.GetOutline(SamplePath)
+            .Where(node => node.Level == 1)
+            .Select(node => service.ReadAsMarkdown(SamplePath, node.Text, maxChars: int.MaxValue));
+        var joined = string.Join(Environment.NewLine + Environment.NewLine, sections);
+        Assert.Equal(whole[whole.IndexOf("# ", StringComparison.Ordinal)..], joined);
+    }
+
     [Fact]
     public void Real_word_exported_odt_yields_structured_blocks_and_tables()
     {
