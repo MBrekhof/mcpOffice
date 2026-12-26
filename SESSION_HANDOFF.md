@@ -1,15 +1,17 @@
-# Session Handoff — 2026-12-26 — DevExpress 26.2.3, OCR, excel_find, Word headers
+# Session Handoff — 2026-12-26 — DevExpress 26.2.3, OCR, excel_find, Word headers and long documents
 
 ## Where Things Stand
 
-Four PRs are open, none merged. `main` is still on DevExpress 26.1.6. Keep the 26.1 installation until #32 is merged; `main` restores from it.
+Six PRs are open, none merged. `main` is still on DevExpress 26.1.6. Keep the 26.1 installation until #32 is merged; `main` restores from it.
 
 | PR | Branch | What | Merge |
 |----|--------|------|-------|
 | #32 | `chore/devexpress-26.2.3` | DevExpress 26.1.6 → 26.2.3; `.txt` export pinned to UTF-8 | first |
 | #33 | `fix/word-headers` | `word_mail_merge` / `word_find_replace` reach headers, footers, notes and text boxes | after #32 |
 | #34 | `feat/pdf-ocr` | `pdf_ocr_text`, and `scannedPages` in `pdf_read_text` | after #32 |
-| see `gh pr list` | `feat/excel-find` | `excel_find`, and this handoff | after #34 |
+| #35 | `feat/excel-find` | `excel_find`, and this handoff | after #34 |
+| #36 | `feat/word-read-scope` | `word_read_markdown` / `word_read_structured` read by section or in parts (WORD-004) | after #33 |
+| #31 | `docs/readme-buttons-survive` | README only | any time |
 
 After a squash merge, retarget the next PR to `main` and rebase its branch: `git rebase --onto origin/main <old base> <branch>`.
 
@@ -18,7 +20,7 @@ After a squash merge, retarget the next PR to `main` and rebase its branch: `git
 ## Waiting for Martin
 
 - **Merge the PRs** in the order above.
-- **Live acceptance** through the `office` MCP server: run `/mcp` after a build. This session's server was stopped to build, so nothing was accepted live. `pdf_ocr_text`, `excel_find` and `excel_create_workbook` were run over stdio against the built server instead.
+- **Live acceptance of #33 and #36** through the `office` MCP server: merge, build, then `/mcp`. The upgrade, `pdf_ocr_text` and `excel_find` were accepted live on 2026-12-26; OCR ran on a page image tilted by hand, not on a paper scan.
 - **Share redeploy.** The share still runs 26.1.6 with 40 tools. A 26.2.3 build is about 306 MB; `libSkiaSharp.pdb` (99 MB) can be left out.
 
 ## What the Upgrade Changed
@@ -36,15 +38,17 @@ After a squash merge, retarget the next PR to `main` and rebase its branch: `git
 
 ## Next Up
 
-- **WORD-008**: headers and notes are still missing from `word_read_markdown`. Decide with WORD-004 (payload cap).
+- **WORD-008**: headers and notes are still missing from `word_read_markdown`.
+- After #36 is merged: add the WORD-004 row to `docs/reviews/summary.md`. That file is only on #34 and #35.
 - **WORD-007**: targeted editing of an existing Word document. Needs a design.
 - **EXCEL-004**: Excel to PDF. **PDF-007**: read PDF form fields and annotations.
 - Older: WORD-005, VBA-009, VBA-010, CHORE-001, PDF-001.
 
-## The Tool-Result Cap (still applies to WORD-004)
+## The Tool-Result Cap
 
 - Claude Code caps MCP results **client-side at 25,000 tokens**, with a warning at 10,000. It *reports characters but enforces tokens*.
 - The full result always crosses stdio, so unit tests can't see an overflow.
+- 30,000 characters of Dutch text arrive (measured 2026-12-26). That is the default of both Word readers.
 - **Do not propose `MAX_MCP_OUTPUT_TOKENS`.** It was rejected on policy on 2026-09-02.
 
 ## How To Deploy to the Share
@@ -58,6 +62,7 @@ After a squash merge, retarget the next PR to `main` and rebase its branch: `git
 ## Operational Notes
 
 - **The machine culture is nl-NL.** Format any number in a message or test string invariant.
+- **Build in a separate `git worktree`** to keep the live server running; its output folder is its own.
 - **The server holds a lock on `bin\Debug\net10.0\mcpOffice.dll` (MSB3027).** Kill it and build in the *same* command:
   `$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'dotnet.exe' -and $_.CommandLine -like '*mcpOffice.dll*' }; if ($p) { $p | ForEach-Object { taskkill /PID $_.ProcessId /F /T | Out-Null } }; dotnet build --nologo`.
   Then run `/mcp`. The session that builds can't bring the server back itself.
