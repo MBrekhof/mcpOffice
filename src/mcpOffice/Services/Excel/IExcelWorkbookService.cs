@@ -21,6 +21,14 @@ public interface IExcelWorkbookService
         string? sheetName,
         bool includeValues,
         int maxFormulas);
+    ExcelFindResult Find(
+        string path,
+        string query,
+        string? sheetName,
+        bool includeFormulas,
+        bool matchCase,
+        bool wholeCell,
+        int maxResults);
     ExcelWorkbookStructure GetStructure(
         string path,
         bool includeSheets,

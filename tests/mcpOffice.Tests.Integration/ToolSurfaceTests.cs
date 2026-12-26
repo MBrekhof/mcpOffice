@@ -15,7 +15,7 @@ public class ToolSurfaceTests
             "excel_get_metadata",
             "excel_get_structure",
             "excel_list_defined_names",
-            "excel_list_formulas",
+            "excel_list_formulas", "excel_find",
             "excel_list_sheets",
             "excel_list_vba_entry_points",
             "excel_list_vba_form_controls",

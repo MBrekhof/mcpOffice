@@ -13,6 +13,8 @@ namespace McpOffice.Services.Excel;
 public sealed class ExcelWorkbookService : IExcelWorkbookService
 {
     private const int DefaultSheetIndex = 0;
+    // Per value and per formula, so that 100 matches stay under what an MCP client accepts (about 59 KB).
+    private const int MaxFindTextLength = 200;
     public const int MaxCellsPerWrite = 100_000;
 
     public ExcelWriteResult CreateWorkbook(string path, IReadOnlyList<ExcelSheetSpec> sheets, IReadOnlyList<ExcelOperation>? operations, bool overwrite)
@@ -703,6 +705,80 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
             }
 
             return results;
+        }
+        catch (Exception ex) when (ex is not McpException)
+        {
+            throw ToolError.ParseError(path, ex.Message);
+        }
+    }
+
+    public ExcelFindResult Find(
+        string path,
+        string query,
+        string? sheetName,
+        bool includeFormulas,
+        bool matchCase,
+        bool wholeCell,
+        int maxResults)
+    {
+        PathGuard.RequireExists(path);
+
+        if (string.IsNullOrEmpty(query))
+        {
+            throw ToolError.InvalidOperation("query", "must not be empty.");
+        }
+
+        if (maxResults <= 0)
+        {
+            throw ToolError.RangeTooLarge("maxResults", maxResults, 1);
+        }
+
+        var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        bool Hit(string? text) => text is not null
+            && (wholeCell ? text.Trim().Equals(query, comparison) : text.Contains(query, comparison));
+        static string? Shorten(string? text) => text?.Length > MaxFindTextLength ? text[..MaxFindTextLength] + "…" : text;
+
+        try
+        {
+            using var workbook = LoadWorkbook(path);
+            var targets = string.IsNullOrWhiteSpace(sheetName)
+                ? workbook.Worksheets.AsEnumerable()
+                : [ResolveWorksheet(workbook, sheetName, sheetIndex: null)];
+
+            var matches = new List<ExcelFindMatch>();
+            var total = 0;
+            foreach (var worksheet in targets)
+            {
+                foreach (var cell in worksheet.GetExistingCells())
+                {
+                    var value = GetCellValue(cell.Value);
+                    var formula = cell.HasFormula ? cell.Formula : null;
+                    if (value is null && formula is null)
+                    {
+                        continue;
+                    }
+
+                    // The stored value as excel_read_sheet returns it, or the text a person sees in the cell.
+                    var stored = value is DateTime date
+                        ? date.ToString(date.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)
+                        : System.Convert.ToString(value, CultureInfo.InvariantCulture);
+                    if (!Hit(stored) && !(includeFormulas && Hit(formula)) && !Hit(cell.DisplayText))
+                    {
+                        continue;
+                    }
+
+                    if (++total <= maxResults)
+                    {
+                        matches.Add(new ExcelFindMatch(
+                            worksheet.Name,
+                            cell.GetReferenceA1(),
+                            value is string text ? Shorten(text) : value,
+                            Shorten(formula)));
+                    }
+                }
+            }
+
+            return new ExcelFindResult(matches, total, total > maxResults);
         }
         catch (Exception ex) when (ex is not McpException)
         {

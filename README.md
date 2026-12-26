@@ -2,7 +2,7 @@
 
 An MCP (Model Context Protocol) server for Microsoft Office documents, written in C# (.NET 10) and backed by DevExpress Office File API packages. It lets AI agents read, write, and convert Office documents through tool calls instead of one-off scripts.
 
-**Status:** Word (.docx and .odt), Excel (.xlsx / .xlsm) and PDF are shipped — 41 tools. Excel writes workbooks (`excel_create_workbook`, `excel_update_workbook`) and includes `excel_analyze_vba` v3 (procedures, event handlers, call graph, object-model references, external dependencies, conversion hints) and the v4 migration-planning tools (entry points and dead code, sheet-access map, cross-workbook procedure dedup, UserForm control inventory). PDF covers metadata, text with layout preservation, local OCR for scans, positioned words/lines, search, page rendering, embedded images and bookmarks.
+**Status:** Word (.docx and .odt), Excel (.xlsx / .xlsm) and PDF are shipped — 42 tools. Excel writes workbooks (`excel_create_workbook`, `excel_update_workbook`) and includes `excel_analyze_vba` v3 (procedures, event handlers, call graph, object-model references, external dependencies, conversion hints) and the v4 migration-planning tools (entry points and dead code, sheet-access map, cross-workbook procedure dedup, UserForm control inventory). PDF covers metadata, text with layout preservation, local OCR for scans, positioned words/lines, search, page rendering, embedded images and bookmarks.
 
 ## Architecture
 
@@ -28,7 +28,7 @@ Source: [`docs/img/architecture.excalidraw`](docs/img/architecture.excalidraw) (
 
 ## Current Tools
 
-41 tools shipped: 1 ping + 15 Word + 17 Excel + 8 PDF.
+42 tools shipped: 1 ping + 15 Word + 18 Excel + 8 PDF.
 
 ### Word
 
@@ -57,6 +57,7 @@ Every `word_` tool accepts `.docx` and `.odt` (OpenDocument, e.g. as exported by
 - `excel_get_metadata(path)` — author, title, created/modified, sheet count, document properties.
 - `excel_list_defined_names(path)` — workbook + sheet-scoped names with refersTo / scope / hidden flag.
 - `excel_list_formulas(path, sheetName?, includeValues=false, maxFormulas=10000)` — formula cells with optional cached values.
+- `excel_find(path, query, sheetName?, includeFormulas=true, matchCase=false, wholeCell=false, maxResults=100)` — every cell whose value, displayed text or formula contains the query, across all sheets, with the total count.
 - `excel_get_structure(path, includeSheets=true, includeFormulas=true, includeDefinedNames=true)` — workbook rollup sized for huge workbooks.
 - `excel_extract_vba(path)` — static VBA module source via in-process MS-OVBA decompression (no Excel install required).
 - `excel_analyze_vba(path, includeProcedures=true, includeCallGraph=false, includeReferences=false, moduleName?)` — structural analysis on top of the extracted source: procedures with signatures, event handlers, call graph (with intra-workbook resolution), Excel object-model references, and external dependencies (filesystem/database/network/automation/shell). Pass `moduleName` to scope the heavy arrays to a single module on large workbooks; the summary stays whole-workbook.

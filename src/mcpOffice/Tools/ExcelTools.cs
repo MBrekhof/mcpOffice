@@ -68,6 +68,18 @@ public static class ExcelTools
         [Description("Maximum number of formula cells to return.")] int maxFormulas = 10000)
         => Service.ListFormulas(path, sheetName, includeValues, maxFormulas);
 
+    [McpServerTool(Name = "excel_find")]
+    [Description("Finds text, numbers, dates, error values or formula fragments anywhere in a workbook, in one call: use it to locate an id, a label or every #REF! before reading a range with excel_read_sheet. Matches a cell when the query occurs in its stored value (numbers with a decimal point, dates as yyyy-MM-dd), in the text the cell displays, or in its formula. Values are those last saved by Excel; nothing is recalculated. Hidden sheets are searched too. Returns {matches:[{sheet, address, value, formula}], totalMatches, truncated}; totalMatches counts every hit, so a truncated result still tells how many there are. Texts and formulas over 200 characters are cut.")]
+    public static object ExcelFind(
+        [Description("Absolute path to the .xlsx/.xlsm workbook")] string path,
+        [Description("Text to look for. Plain text, no wildcards.")] string query,
+        [Description("Optional sheet name. When omitted, all sheets are searched.")] string? sheetName = null,
+        [Description("Also match formula text, e.g. 'VLOOKUP(' or a sheet name used in references. Default true.")] bool includeFormulas = true,
+        [Description("Case-sensitive match. Default false.")] bool matchCase = false,
+        [Description("Match only when the whole cell (or whole formula) equals the query. Default false.")] bool wholeCell = false,
+        [Description("Maximum number of matches to return.")] int maxResults = 100)
+        => Service.Find(path, query, sheetName, includeFormulas, matchCase, wholeCell, maxResults);
+
     [McpServerTool(Name = "excel_get_structure")]
     [Description("Returns a workbook-level summary: sheetCount, definedNameCount, optional sheets array (per-sheet index/name/visibility/usedRange/row+columnCount/formulaCount/tableCount), and optional definedNames. Toggle the include* flags to keep payloads small on large workbooks.")]
     public static object ExcelGetStructure(
