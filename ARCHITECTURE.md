@@ -169,10 +169,19 @@ bottom of the page. Every DTO in `Models/Pdf*` documents the top-left convention
 horizontal padding, which collapses column-based reports — lab result sheets, invoices,
 anything originally printed as monospaced text — into ambiguous runs.
 
+### Scanned pages
+
+`pdf_ocr_text` renders the page with `PdfDocumentProcessor`, hands the bitmap to `OcrReader` (DevExpress
+`DevExpress.Docs.Ocr`, docTR models on ONNX Runtime, all local) and feeds the recognised words into the
+same `LineGrouper` + `LayoutTextRenderer` pair. `OcrGeometry` first turns sideways boxes upright and
+levels a skewed scan, because `LineGrouper` assumes both. `OcrReader` holds one model for the life of
+the process and recognises one page at a time.
+
 ## DevExpress
 
 - Package: `DevExpress.Document.Processor` (server-side, no UI). `RichEditDocumentServer` for Word, `SpreadsheetControl`/Open XML walks for Excel, `PdfDocumentProcessor` for PDF.
 - `PdfDocumentProcessor` lives in `DevExpress.Docs.vXX.dll` (the Document.Processor package), **not** in `DevExpress.Pdf.Core` — that package holds the model types (`PdfDocument`, `PdfPage`, `PdfWord`, `PdfOrientedRectangle`).
+- `DevExpress.Docs.Ocr` ships no native ONNX Runtime; `Microsoft.ML.OnnxRuntime` supplies it. `Directory.Build.props` pins `win-x64`, otherwise every output folder gets the native libraries of eleven platforms (600 MB).
 - Runtime license: `DevExpress_License.txt` at the repo root, gitignored.
 - NuGet: nuget.org + a local filesystem source at `C:\Program Files\DevExpress 26.2\...\packages` (key `DevExpressLocal` in `nuget.config`). No URL feed with a token — that prompts for credentials in VS.
 

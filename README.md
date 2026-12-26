@@ -2,7 +2,7 @@
 
 An MCP (Model Context Protocol) server for Microsoft Office documents, written in C# (.NET 10) and backed by DevExpress Office File API packages. It lets AI agents read, write, and convert Office documents through tool calls instead of one-off scripts.
 
-**Status:** Word (.docx and .odt), Excel (.xlsx / .xlsm) and PDF are shipped — 40 tools. Excel writes workbooks (`excel_create_workbook`, `excel_update_workbook`) and includes `excel_analyze_vba` v3 (procedures, event handlers, call graph, object-model references, external dependencies, conversion hints) and the v4 migration-planning tools (entry points and dead code, sheet-access map, cross-workbook procedure dedup, UserForm control inventory). PDF covers metadata, text with layout preservation, positioned words/lines, search, page rendering, embedded images and bookmarks.
+**Status:** Word (.docx and .odt), Excel (.xlsx / .xlsm) and PDF are shipped — 41 tools. Excel writes workbooks (`excel_create_workbook`, `excel_update_workbook`) and includes `excel_analyze_vba` v3 (procedures, event handlers, call graph, object-model references, external dependencies, conversion hints) and the v4 migration-planning tools (entry points and dead code, sheet-access map, cross-workbook procedure dedup, UserForm control inventory). PDF covers metadata, text with layout preservation, local OCR for scans, positioned words/lines, search, page rendering, embedded images and bookmarks.
 
 ## Architecture
 
@@ -23,11 +23,12 @@ Source: [`docs/img/architecture.excalidraw`](docs/img/architecture.excalidraw) (
 - [CSV export design](docs/plans/2026-05-07-mcpoffice-excel-export-csv-design.md) — streaming `excel_export_csv`.
 - [VBA v4 migration-planning design](docs/plans/2026-09-01-mcpoffice-excel-vba-v4-migration-planning-design.md) — entry points / dead code, sheet-access map, corpus dedup, form controls; why the drawing parts are read raw.
 - [PDF tools design](docs/plans/2026-08-20-pdf-tools-design.md) — `pdf_` surface, top-left coordinate convention, layout reconstruction.
+- [PDF OCR design](docs/plans/2026-12-26-mcpoffice-pdf-ocr-design.md) — `pdf_ocr_text`: why a separate tool, measured accuracy, limits, dependencies.
 - [Excel write design](docs/plans/2026-11-04-mcpoffice-excel-write-design.md) — `excel_create_workbook` / `excel_update_workbook`: cell-value rules, the closed operation vocabulary, new-version-new-name, lost-part warnings.
 
 ## Current Tools
 
-40 tools shipped: 1 ping + 15 Word + 17 Excel + 7 PDF.
+41 tools shipped: 1 ping + 15 Word + 17 Excel + 8 PDF.
 
 ### Word
 
@@ -72,7 +73,8 @@ Every `word_` tool accepts `.docx` and `.odt` (OpenDocument, e.g. as exported by
 ### PDF
 
 - `pdf_get_metadata(path)` — title/author/subject/keywords/creator/producer, dates, PDF version, permission flags, bookmark count, and per-page width/height/rotation in points.
-- `pdf_read_text(path, pageRange?, preserveLayout=false, maxChars=200000)` — text per page. `preserveLayout=true` rebuilds the fixed-width grid (like `pdftotext -layout`) so column reports stay aligned and sliceable by character position.
+- `pdf_read_text(path, pageRange?, preserveLayout=false, maxChars=200000)` — text per page. `preserveLayout=true` rebuilds the fixed-width grid (like `pdftotext -layout`) so column reports stay aligned and sliceable by character position. `scannedPages[]` names the pages that are really pictures.
+- `pdf_ocr_text(path, pageRange?, preserveLayout=true, maxPages=5)` — text of scanned pages, recognised locally (no cloud call), rows and columns kept, sideways or skewed pages straightened. A guess, not a read: about 90 % of words come back exact, and `≤`, `³`, `µ`, `±`, `ö` are not in the model's alphabet: `10³` reads as `103`.
 - `pdf_read_layout(path, pageRange?, granularity="line", includeFontInfo=false, maxWords=50000)` — positioned text: every word or visual line with x/y/width/height, **origin top-left** so sorting by y ascending is reading order.
 - `pdf_find_text(path, query, caseSensitive=false, wholeWords=false, maxResults=500)` — every match with its page and bounding box.
 - `pdf_render_page(path, pageNumber, outputPath, dpi=150, format?, overwrite=false)` — render a page to png/jpg/bmp/gif/tiff, for scanned PDFs or when extracted text is ambiguous.
