@@ -13,8 +13,9 @@ Everything is merged to `main` (PRs #31 to #36, 2026-12-26) and the feature bran
 
 ## Waiting for Martin
 
-- **Live acceptance of WORD-004 and WORD-006:** `main` is built; run `/mcp`, then Claude checks both through the `office` server. The upgrade, `pdf_ocr_text` and `excel_find` were accepted live on 2026-12-26; OCR ran on a page image tilted by hand, not on a paper scan.
-- **Share redeploy**, approved on 2026-12-26 for after that check. The share still runs 26.1.6 with 40 tools. `dev-san-001` did not resolve from this machine that day, so it needs the WLN network. A 26.2.3 build is about 305 MB; `libSkiaSharp.pdb` (99 MB) can be left out.
+- **Share redeploy**, approved on 2026-12-26. The share still runs 26.1.6 with 40 tools. `dev-san-001` did not resolve from this machine that day, so it needs the WLN network. A 26.2.3 build is about 305 MB; `libSkiaSharp.pdb` (99 MB) can be left out.
+
+Everything merged was accepted live on 2026-12-26, except that OCR ran on a page image tilted by hand, not on a paper scan, and that notes and text boxes were not tried live in mail merge.
 
 ## What the Upgrade Changed
 
