@@ -45,7 +45,7 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
             for (var i = 1; i < sheets.Count; i++) workbook.Worksheets.Add(sheets[i].Name);
 
             var cells = 0;
-            var worksheets = MaterializeWorksheets(workbook);
+            var worksheets = workbook.Worksheets;
             for (var i = 0; i < sheets.Count; i++)
             {
                 try { cells += WorkbookWriter.WriteSheet(worksheets[i], sheets[i]); }
@@ -172,7 +172,7 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
         {
             using var workbook = LoadWorkbook(path);
             var sheets = new List<ExcelSheetInfo>();
-            var worksheets = MaterializeWorksheets(workbook);
+            var worksheets = workbook.Worksheets;
 
             for (var i = 0; i < worksheets.Count; i++)
             {
@@ -721,7 +721,7 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
         try
         {
             using var workbook = LoadWorkbook(path);
-            var worksheets = MaterializeWorksheets(workbook);
+            var worksheets = workbook.Worksheets;
 
             var definedNameCount = workbook.DefinedNames.Count
                 + worksheets.Sum(w => w.DefinedNames.Count);
@@ -822,20 +822,6 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
         return workbook;
     }
 
-    // Workaround for a DevExpress.Spreadsheet bug observed on real-world workbooks
-    // (e.g. RingOnderzoek.xlsm): NativeWorksheetCollection.get_Item throws
-    // ArgumentOutOfRangeException at [0] even when Count >= 1, while foreach iteration
-    // works fine. Materializing via enumeration sidesteps the broken indexer.
-    private static List<Worksheet> MaterializeWorksheets(Workbook workbook)
-    {
-        var list = new List<Worksheet>(workbook.Worksheets.Count);
-        foreach (var worksheet in workbook.Worksheets)
-        {
-            list.Add(worksheet);
-        }
-        return list;
-    }
-
     private static Worksheet ResolveWorksheet(Workbook workbook, string? sheetName, int? sheetIndex)
     {
         if (!string.IsNullOrWhiteSpace(sheetName))
@@ -850,7 +836,7 @@ public sealed class ExcelWorkbookService : IExcelWorkbookService
             return worksheet;
         }
 
-        var worksheets = MaterializeWorksheets(workbook);
+        var worksheets = workbook.Worksheets;
         var index = sheetIndex ?? DefaultSheetIndex;
         if (index < 0 || index >= worksheets.Count)
         {

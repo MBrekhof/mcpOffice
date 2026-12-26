@@ -335,6 +335,8 @@ public sealed class WordDocumentService : IWordDocumentService
                     server.SaveDocument(outputPath, RichEditFormat.Rtf);
                     break;
                 case WordOutputFormat.Text:
+                    // The library default moved from Windows-1252 to UTF-8 in 26.2; pin it.
+                    server.Options.Export.PlainText.Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
                     server.SaveDocument(outputPath, RichEditFormat.PlainText);
                     break;
                 case WordOutputFormat.Markdown:

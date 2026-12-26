@@ -140,7 +140,7 @@ Open work lives on ContextBoard (project `mcpOffice`). PowerPoint was dropped fr
 ## Built With
 
 - [`ModelContextProtocol`](https://github.com/modelcontextprotocol/csharp-sdk) — C# MCP SDK.
-- DevExpress `Document.Processor` 26.1 — server-side RichEdit / Spreadsheet / PDF APIs.
+- DevExpress `Document.Processor` 26.2 — server-side RichEdit / Spreadsheet / PDF APIs.
 - [`Markdig`](https://github.com/xoofx/markdig) — Markdown parser behind the Markdown-to-DOCX converter.
 - [`OpenMcdf`](https://www.nuget.org/packages/OpenMcdf) — OLE compound file reader for VBA project extraction.
 
