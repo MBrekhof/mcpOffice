@@ -34,6 +34,16 @@ public static class ToolError
     public static Exception RangeTooLargeRows(string range, int rowCount, int maxRows) =>
         Throw(ErrorCode.RangeTooLarge, $"Range {range} contains {rowCount} rows, which exceeds maxRows={maxRows}.");
 
+    public static Exception HeadingNotFound(string heading) =>
+        Throw(ErrorCode.HeadingNotFound, $"No heading '{heading}' in this document. word_get_outline lists its headings.");
+
+    public static Exception HeadingAmbiguous(string heading, IReadOnlyList<string> paths) =>
+        Throw(ErrorCode.HeadingAmbiguous,
+            $"Heading '{heading}' occurs {paths.Count} times. Pass one of these paths as heading: "
+            + string.Join("; ", paths.Take(20))
+            + (paths.Count > 20 ? "; ..." : "")
+            + ". If paths are identical, read the section above them, or the whole document with offset.");
+
     public static Exception MergeFieldMissing(IEnumerable<string> fields) =>
         Throw(ErrorCode.MergeFieldMissing, $"Template fields with no value in dataJson: {string.Join(", ", fields)}");
 

@@ -6,8 +6,8 @@ public interface IWordDocumentService
 {
     IReadOnlyList<OutlineNode> GetOutline(string path);
     DocumentMetadata GetMetadata(string path);
-    string ReadAsMarkdown(string path);
-    StructuredDocument ReadStructured(string path);
+    string ReadAsMarkdown(string path, string? heading = null, int offset = 0, int maxChars = WordReadScope.DefaultMaxChars);
+    StructuredDocument ReadStructured(string path, string? heading = null, int offset = 0, int maxChars = WordReadScope.DefaultMaxChars);
     IReadOnlyList<CommentEntry> ListComments(string path);
     IReadOnlyList<RevisionEntry> ListRevisions(string path);
     string CreateBlank(string path, bool overwrite);

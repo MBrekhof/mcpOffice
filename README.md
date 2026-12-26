@@ -35,8 +35,8 @@ Every `word_` tool accepts `.docx` and `.odt` (OpenDocument, e.g. as exported by
 
 - `word_get_outline(path)` — heading tree; detects `Heading 1` and `Heading1` style names and falls back to the paragraph outline level, so renamed or localised heading styles still count.
 - `word_get_metadata(path)`
-- `word_read_markdown(path)`
-- `word_read_structured(path)` — blocks as a typed list: each carries `type` (`heading` | `paragraph`) so a caller can branch on it.
+- `word_read_markdown(path, heading?, offset?, maxChars?)` — one section or the whole text, in parts that fit a tool result
+- `word_read_structured(path, heading?, offset?, maxChars?)` — blocks as a typed list: each carries `type` (`heading` | `paragraph`) so a caller can branch on it.
 - `word_list_comments(path)`
 - `word_list_revisions(path)`
 - `word_create_blank(path, overwrite=false)`

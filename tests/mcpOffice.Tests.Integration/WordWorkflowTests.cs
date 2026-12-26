@@ -114,6 +114,15 @@ public class WordWorkflowTests
             Assert.Contains(
                 paragraph.GetProperty("runs").EnumerateArray(),
                 r => r.GetProperty("bold").GetBoolean());
+
+            var firstItemJson = await CallTextAsync(
+                harness,
+                "word_read_structured",
+                new Dictionary<string, object?> { ["path"] = path, ["heading"] = "structured title", ["maxChars"] = 1 });
+            using var firstItem = JsonDocument.Parse(firstItemJson);
+            Assert.True(firstItem.RootElement.GetProperty("truncated").GetBoolean());
+            Assert.Equal(1, firstItem.RootElement.GetProperty("nextOffset").GetInt32());
+            Assert.Equal(2, firstItem.RootElement.GetProperty("totalItems").GetInt32());
         }
         finally
         {

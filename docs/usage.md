@@ -94,10 +94,10 @@ Generic MCP client entry for the published executable:
 Read tools:
 
 - `Ping`: returns `pong`.
-- `word_get_outline(path)`: returns heading nodes from a `.docx` or `.odt`.
+- `word_get_outline(path)`: returns heading nodes from a `.docx` or `.odt`. Call it first on a long document.
 - `word_get_metadata(path)`: returns core properties, page count, and word count.
-- `word_read_markdown(path)`: returns a conservative Markdown projection.
-- `word_read_structured(path)`: returns headings, paragraphs with runs, tables, images, and properties. Each entry in `blocks` carries a `type` discriminator — `heading` (`level`, `text`) or `paragraph` (`runs[]`) — so a caller can branch on it without inspecting which fields are present.
+- `word_read_markdown(path, heading?, offset?, maxChars?)`: returns a conservative Markdown projection. `heading` reads one section with its subsections; a heading that occurs twice needs its parent in front (`Part 2 > Results`), and a leading `> ` means top level. At most `maxChars` (30,000) characters come back; a longer text ends with a `[truncated: ...]` line naming the `offset` to continue from; repeat `heading` with it, because the offset counts within the section.
+- `word_read_structured(path, heading?, offset?, maxChars?)`: same scoping, but `offset` counts items (blocks and tables together, in document order): continue with `nextOffset` while `truncated` is true. `totalItems` is the size of the document or section. Returns headings, paragraphs with runs, tables, images, and properties. Each entry in `blocks` carries a `type` discriminator — `heading` (`level`, `text`) or `paragraph` (`runs[]`) — so a caller can branch on it without inspecting which fields are present.
 - `word_list_comments(path)`: returns comment summaries.
 - `word_list_revisions(path)`: returns tracked-change summaries.
 

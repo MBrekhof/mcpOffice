@@ -10,7 +10,7 @@ public static class WordTools
     private static readonly IWordDocumentService Service = new WordDocumentService();
 
     [McpServerTool(Name = "word_get_outline")]
-    [Description("Returns the heading tree of a .docx file as [{level,text}]. Cheap; use to skim structure.")]
+    [Description("Returns the heading tree of a .docx or .odt file as [{level,text}]. Cheap: call it first on a long document, then read one section with the heading parameter of word_read_markdown or word_read_structured.")]
     public static object WordGetOutline(
         [Description("Absolute path to the .docx or .odt file")] string path)
         => Service.GetOutline(path);
@@ -22,16 +22,22 @@ public static class WordTools
         => Service.GetMetadata(path);
 
     [McpServerTool(Name = "word_read_markdown")]
-    [Description("Returns a Markdown projection of a .docx or .odt file. Preserves headings and paragraph text. Word-exported .odt is read for content, not styling: headings, paragraphs and table text come through, automatic heading numbers do not.")]
+    [Description("Returns a Markdown projection of a .docx or .odt file. Preserves headings and paragraph text. Word-exported .odt is read for content, not styling: headings, paragraphs and table text come through, automatic heading numbers do not. A long document comes in parts: when the text ends with a [truncated: ...] line, continue with the offset it names and the same heading, if one was given.")]
     public static string WordReadMarkdown(
-        [Description("Absolute path to the .docx or .odt file")] string path)
-        => Service.ReadAsMarkdown(path);
+        [Description("Absolute path to the .docx or .odt file")] string path,
+        [Description("Read only the section under this heading, subsections included: its text as word_get_outline returns it. When the same text occurs more than once, put the parent heading in front: 'Part 2 > Results'.")] string? heading = null,
+        [Description("Character to start from, within the section when heading is given. Take it from the [truncated: ...] line.")] int offset = 0,
+        [Description("Maximum characters to return. The default fits in one tool result.")] int maxChars = WordReadScope.DefaultMaxChars)
+        => Service.ReadAsMarkdown(path, heading, offset, maxChars);
 
     [McpServerTool(Name = "word_read_structured")]
-    [Description("Returns a structured tree of blocks (headings, paragraphs with runs), tables, images, and document properties. Use for surgical edits or when run-level formatting matters.")]
+    [Description("Returns a structured tree of blocks (headings, paragraphs with runs), tables, images, and document properties. Use for surgical edits or when run-level formatting matters. A long document comes in parts: when truncated=true, continue with offset=nextOffset and the same heading, if one was given. Blocks and tables count together as items, in document order; totalItems is how many there are.")]
     public static object WordReadStructured(
-        [Description("Absolute path to the .docx or .odt file")] string path)
-        => Service.ReadStructured(path);
+        [Description("Absolute path to the .docx or .odt file")] string path,
+        [Description("Read only the section under this heading, subsections included: its text as word_get_outline returns it. When the same text occurs more than once, put the parent heading in front: 'Part 2 > Results'.")] string? heading = null,
+        [Description("Item to start from, within the section when heading is given: nextOffset of the previous result.")] int offset = 0,
+        [Description("Maximum characters of JSON for the blocks and tables. The default fits in one tool result.")] int maxChars = WordReadScope.DefaultMaxChars)
+        => Service.ReadStructured(path, heading, offset, maxChars);
 
     [McpServerTool(Name = "word_list_comments")]
     [Description("Returns all comments in a .docx file: id, author, date, comment body text, and the anchored text it relates to.")]

@@ -19,30 +19,33 @@ public sealed class WordDocumentService : IWordDocumentService
         {
             using var server = Load(path);
 
-            var document = server.Document;
-            var outline = new List<OutlineNode>();
-
-            foreach (var paragraph in document.Paragraphs)
-            {
-                var level = TryGetHeadingLevel(paragraph);
-                if (level is null)
-                {
-                    continue;
-                }
-
-                var text = StripHeadingNumberLabel(document, paragraph, document.GetText(paragraph.Range).Trim());
-                if (text.Length > 0)
-                {
-                    outline.Add(new OutlineNode(level.Value, text));
-                }
-            }
-
-            return outline;
+            return ReadHeadings(server.Document).Select(h => new OutlineNode(h.Level, h.Text)).ToList();
         }
         catch (Exception ex) when (ex is not McpException)
         {
             throw ToolError.ParseError(path, ex.Message);
         }
+    }
+
+    private static List<WordHeading> ReadHeadings(Document document)
+    {
+        var headings = new List<WordHeading>();
+        foreach (var paragraph in document.Paragraphs)
+        {
+            var level = TryGetHeadingLevel(paragraph);
+            if (level is null)
+            {
+                continue;
+            }
+
+            var text = StripHeadingNumberLabel(document, paragraph, document.GetText(paragraph.Range).Trim());
+            if (text.Length > 0)
+            {
+                headings.Add(new WordHeading(level.Value, text, paragraph.Range.Start.ToInt()));
+            }
+        }
+
+        return headings;
     }
 
     public DocumentMetadata GetMetadata(string path)
@@ -60,7 +63,8 @@ public sealed class WordDocumentService : IWordDocumentService
         }
     }
 
-    public StructuredDocument ReadStructured(string path)
+    public StructuredDocument ReadStructured(
+        string path, string? heading = null, int offset = 0, int maxChars = WordReadScope.DefaultMaxChars)
     {
         PathGuard.RequireExists(path);
 
@@ -69,14 +73,24 @@ public sealed class WordDocumentService : IWordDocumentService
             using var server = Load(path);
             var document = server.Document;
 
+            var section = WordReadScope.FindSection(
+                heading is null ? [] : ReadHeadings(document), heading);
+
             var tableRanges = document.Tables
                 .Select(t => (Start: t.Range.Start.ToInt(), End: t.Range.End.ToInt()))
                 .ToList();
 
-            var blocks = new List<Block>();
+            // Everything in the section, in document order. An item is only built when it is
+            // returned: reading the runs is the slow part.
+            var items = new List<(int Start, Func<object> Build)>();
             foreach (var paragraph in document.Paragraphs)
             {
                 var paraStart = paragraph.Range.Start.ToInt();
+                if (paraStart < section.Start || paraStart >= section.End)
+                {
+                    continue;
+                }
+
                 if (tableRanges.Any(r => paraStart >= r.Start && paraStart < r.End))
                 {
                     continue;
@@ -92,40 +106,84 @@ public sealed class WordDocumentService : IWordDocumentService
                 var headingLevel = TryGetHeadingLevel(paragraph);
                 if (headingLevel is not null)
                 {
-                    blocks.Add(new HeadingBlock(headingLevel.Value, StripHeadingNumberLabel(document, paragraph, text)));
+                    items.Add((paraStart, () => new HeadingBlock(headingLevel.Value, StripHeadingNumberLabel(document, paragraph, text))));
                     continue;
                 }
 
-                blocks.Add(new ParagraphBlock(BuildRuns(document, paragraph.Range.Start.ToInt(), text)));
+                items.Add((paraStart, () => new ParagraphBlock(BuildRuns(document, paraStart, text))));
             }
 
-            var tables = new List<TableBlock>(document.Tables.Count);
-            for (var i = 0; i < document.Tables.Count; i++)
+            for (var i = 0; i < tableRanges.Count; i++)
             {
-                var table = document.Tables[i];
-                var rows = new List<IReadOnlyList<string>>(table.Rows.Count);
-                for (var r = 0; r < table.Rows.Count; r++)
+                // Overlap, not "starts in": the section's own heading can sit inside a table.
+                if (tableRanges[i].End > section.Start && tableRanges[i].Start < section.End)
                 {
-                    var row = table.Rows[r];
-                    var cells = new List<string>(row.Cells.Count);
-                    for (var c = 0; c < row.Cells.Count; c++)
-                    {
-                        var cellText = document.GetText(row.Cells[c].ContentRange)
-                            .TrimEnd('\r', '\n', '\v', '\f', '');
-                        cells.Add(cellText);
-                    }
-                    rows.Add(cells);
+                    var index = i;
+                    items.Add((tableRanges[i].Start, () => BuildTable(document, index)));
                 }
-                tables.Add(new TableBlock(i, rows));
             }
 
-            var properties = BuildMetadata(server);
-            return new StructuredDocument(blocks, tables, Array.Empty<ImageRef>(), properties);
+            WordReadScope.RequireValid(offset, maxChars, items.Count);
+
+            var blocks = new List<Block>();
+            var tables = new List<TableBlock>();
+            var used = 2; // the brackets of the array
+            var next = offset;
+            foreach (var (_, build) in items.OrderBy(item => item.Start).Skip(offset))
+            {
+                var item = build();
+                // Measured as the SDK will write it: quotes and accents grow when escaped.
+                // ponytail: an item is never split, so one huge table or paragraph can still exceed
+                // the cap; split it when a real document needs that.
+                var size = 1 + (item is Block b
+                    ? JsonSerializer.Serialize(b, McpJsonUtilities.DefaultOptions).Length
+                    : JsonSerializer.Serialize((TableBlock)item, McpJsonUtilities.DefaultOptions).Length);
+                if (next > offset && used + size > maxChars)
+                {
+                    break;
+                }
+
+                used += size;
+                next++;
+                if (item is Block block)
+                {
+                    blocks.Add(block);
+                }
+                else
+                {
+                    tables.Add((TableBlock)item);
+                }
+            }
+
+            var truncated = next < items.Count;
+            return new StructuredDocument(
+                blocks, tables, Array.Empty<ImageRef>(), BuildMetadata(server),
+                items.Count, truncated, truncated ? next : null);
         }
         catch (Exception ex) when (ex is not McpException)
         {
             throw ToolError.ParseError(path, ex.Message);
         }
+    }
+
+    private static TableBlock BuildTable(Document document, int index)
+    {
+        var table = document.Tables[index];
+        var rows = new List<IReadOnlyList<string>>(table.Rows.Count);
+        for (var r = 0; r < table.Rows.Count; r++)
+        {
+            var row = table.Rows[r];
+            var cells = new List<string>(row.Cells.Count);
+            for (var c = 0; c < row.Cells.Count; c++)
+            {
+                var cellText = document.GetText(row.Cells[c].ContentRange)
+                            .TrimEnd('\r', '\n', '\v', '\f', '');
+                cells.Add(cellText);
+            }
+            rows.Add(cells);
+        }
+
+        return new TableBlock(index, rows);
     }
 
     public IReadOnlyList<CommentEntry> ListComments(string path)
@@ -599,14 +657,27 @@ public sealed class WordDocumentService : IWordDocumentService
         }
     }
 
-    public string ReadAsMarkdown(string path)
+    public string ReadAsMarkdown(
+        string path, string? heading = null, int offset = 0, int maxChars = WordReadScope.DefaultMaxChars)
     {
         PathGuard.RequireExists(path);
 
         try
         {
             using var server = Load(path);
-            return RenderMarkdown(server);
+            var section = WordReadScope.FindSection(
+                heading is null ? [] : ReadHeadings(server.Document), heading);
+            var markdown = RenderMarkdown(server, section.Start, section.End);
+
+            WordReadScope.RequireValid(offset, maxChars, markdown.Length);
+            var end = WordReadScope.CutPoint(markdown, offset, maxChars);
+            var how = string.IsNullOrWhiteSpace(heading)
+                ? $"Continue with offset={end}, or read one section with heading."
+                : $"Continue with the same heading and offset={end}.";
+            return end == markdown.Length
+                ? markdown[offset..]
+                : FormattableString.Invariant(
+                    $"{markdown[offset..end].TrimEnd()}\n\n[truncated: characters {offset}-{end} of {markdown.Length}. {how}]");
         }
         catch (Exception ex) when (ex is not McpException)
         {
@@ -644,13 +715,19 @@ public sealed class WordDocumentService : IWordDocumentService
         };
     }
 
-    private static string RenderMarkdown(RichEditDocumentServer server)
+    private static string RenderMarkdown(RichEditDocumentServer server, int start = 0, int end = int.MaxValue)
     {
         var document = server.Document;
         var markdown = new StringBuilder();
 
         foreach (var paragraph in document.Paragraphs)
         {
+            var paraStart = paragraph.Range.Start.ToInt();
+            if (paraStart < start || paraStart >= end)
+            {
+                continue;
+            }
+
             var text = document.GetText(paragraph.Range).Trim();
             if (text.Length == 0)
             {
