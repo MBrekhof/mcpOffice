@@ -69,7 +69,7 @@ public static class WordTools
         => Service.AppendMarkdown(path, markdown);
 
     [McpServerTool(Name = "word_find_replace")]
-    [Description("Finds and replaces text in a .docx file. Returns { Replacements: int }.")]
+    [Description("Finds and replaces text in a .docx file, headers, footers, foot- and endnotes and text boxes included (text boxes not in .odt). Returns { Replacements: int }.")]
     public static object WordFindReplace(
         [Description("Absolute path to the .docx or .odt file")] string path,
         [Description("Text or regex pattern to find")] string find,
@@ -104,7 +104,7 @@ public static class WordTools
         => Service.SetMetadata(path, properties);
 
     [McpServerTool(Name = "word_mail_merge")]
-    [Description("Replaces {{token}} placeholders in templatePath with values from dataJson and writes to outputPath. Throws merge_field_missing if any token has no value, file_exists if outputPath already exists unless overwrite=true.")]
+    [Description("Replaces {{token}} placeholders in templatePath with values from dataJson and writes to outputPath, headers, footers, foot- and endnotes and text boxes included (text boxes not in .odt). Throws merge_field_missing if any token has no value, file_exists if outputPath already exists unless overwrite=true.")]
     public static string WordMailMerge(
         [Description("Absolute path to the .docx or .odt template containing {{token}} placeholders")] string templatePath,
         [Description("Absolute path where the merged .docx will be written")] string outputPath,

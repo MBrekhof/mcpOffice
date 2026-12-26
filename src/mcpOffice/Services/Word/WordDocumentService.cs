@@ -267,12 +267,9 @@ public sealed class WordDocumentService : IWordDocumentService
         {
             using var server = Load(templatePath);
             var document = server.Document;
-            var fullText = document.GetText(document.Range);
-
-            var tokens = MailMergeTokenPattern.Matches(fullText)
-                .Select(m => m.Groups[1].Value)
-                .Distinct()
-                .ToList();
+            var tokens = new HashSet<string>();
+            ForEachPart(document, (part, range) => tokens.UnionWith(
+                MailMergeTokenPattern.Matches(part.GetText(range)).Select(m => m.Groups[1].Value)));
 
             var missing = tokens.Where(t => !data.ContainsKey(t)).ToList();
             if (missing.Count > 0)
@@ -286,7 +283,7 @@ public sealed class WordDocumentService : IWordDocumentService
                 var replacement = data[token].ValueKind == JsonValueKind.String
                     ? data[token].GetString() ?? string.Empty
                     : data[token].ToString();
-                document.ReplaceAll(find, replacement, SearchOptions.None);
+                ForEachPart(document, (part, range) => part.ReplaceAll(find, replacement, SearchOptions.None, range));
             }
 
             server.SaveDocument(outputPath, WordFormats.ForPath(outputPath));
@@ -459,18 +456,18 @@ public sealed class WordDocumentService : IWordDocumentService
             using var server = Load(path);
             var document = server.Document;
 
-            int count;
+            var count = 0;
             if (useRegex)
             {
                 var regexOptions = matchCase ? RegexOptions.None : RegexOptions.IgnoreCase;
-                count = document.ReplaceAll(new Regex(find, regexOptions), replace);
+                ForEachPart(document, (part, range) => count += part.ReplaceAll(new Regex(find, regexOptions), replace, range));
             }
             else
             {
                 var options = matchCase
                     ? SearchOptions.CaseSensitive
                     : SearchOptions.None;
-                count = document.ReplaceAll(find, replace, options);
+                ForEachPart(document, (part, range) => count += part.ReplaceAll(find, replace, options, range));
             }
 
             server.SaveDocument(path, WordFormats.ForPath(path));
@@ -479,6 +476,78 @@ public sealed class WordDocumentService : IWordDocumentService
         catch (Exception ex) when (ex is not McpException)
         {
             throw ToolError.IoError(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the body and on every part Document.Range does not cover:
+    /// headers, footers, footnotes, endnotes, and the text boxes in any of them. The range is the text to
+    /// work on: an automatically numbered note starts with its number, which a wildcard replace would erase.
+    /// </summary>
+    private static void ForEachPart(Document document, Action<SubDocument, DocumentRange> action)
+    {
+        void Visit(SubDocument part, int skip = 0)
+        {
+            action(part, part.CreateRange(part.Range.Start.ToInt() + skip, Math.Max(0, part.Range.Length - skip)));
+            // Flatten: a text box can sit in a group, as in many letterheads.
+            foreach (var shape in part.Shapes.Flatten())
+            {
+                if (shape.ShapeFormat?.TextBox is { } textBox)
+                {
+                    Visit(textBox.Document);
+                }
+            }
+        }
+
+        Visit(document);
+
+        // A linked header is the previous section's: visiting it again would replace, and count, twice.
+        var seenHeaders = new HashSet<HeaderFooterType>();
+        var seenFooters = new HashSet<HeaderFooterType>();
+        for (var i = 0; i < document.Sections.Count; i++)
+        {
+            var section = document.Sections[i];
+            foreach (var type in new[] { HeaderFooterType.Primary, HeaderFooterType.First, HeaderFooterType.Even })
+            {
+                if (i == 0 || !section.IsHeaderLinkedToPrevious(type))
+                {
+                    seenHeaders.Remove(type);
+                }
+
+                if (i == 0 || !section.IsFooterLinkedToPrevious(type))
+                {
+                    seenFooters.Remove(type);
+                }
+
+                // Word keeps a first-page or even-page header after the option is switched off. Nobody
+                // sees it, so a token left in there must not fail a merge.
+                if ((type == HeaderFooterType.First && !section.DifferentFirstPage)
+                    || (type == HeaderFooterType.Even && !document.DifferentOddAndEvenPages))
+                {
+                    continue;
+                }
+
+                if (section.HasHeader(type) && seenHeaders.Add(type))
+                {
+                    var header = section.BeginUpdateHeader(type);
+                    Visit(header);
+                    section.EndUpdateHeader(header);
+                }
+
+                if (section.HasFooter(type) && seenFooters.Add(type))
+                {
+                    var footer = section.BeginUpdateFooter(type);
+                    Visit(footer);
+                    section.EndUpdateFooter(footer);
+                }
+            }
+        }
+
+        foreach (var note in document.Footnotes.Concat(document.Endnotes))
+        {
+            var content = note.BeginUpdate();
+            Visit(content, skip: note.IsCustom ? 0 : 1);
+            note.EndUpdate(content);
         }
     }
 

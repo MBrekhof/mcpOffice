@@ -106,11 +106,11 @@ Write/create tools:
 - `word_create_blank(path, overwrite=false)`: creates an empty `.docx`.
 - `word_create_from_markdown(path, markdown, overwrite=false, templatePath?)`: creates `.docx` from Markdown. With `templatePath` (absolute path to a `.dotx` or `.docx`) the document is built on that template: its Normal and Heading 1-6 styles, headers/footers and page setup carry over, and the Markdown body is appended after any content the template already contains. Where the template defines a heading style, the template's formatting wins over the converter's built-in heading look; heading levels the template does not define fall back to the converter defaults.
 - `word_append_markdown(path, markdown)`: appends Markdown to an existing `.docx`.
-- `word_find_replace(path, find, replace, useRegex=false, matchCase=false)`: replaces text and returns replacement count.
+- `word_find_replace(path, find, replace, useRegex=false, matchCase=false)`: replaces text, also in headers, footers, notes and text boxes, and returns the replacement count.
 - `word_insert_paragraph(path, atIndex, text, style?)`: inserts a paragraph.
 - `word_insert_table(path, atIndex, headers[], rows[][])`: inserts a table.
 - `word_set_metadata(path, properties)`: sets `author`, `title`, `subject`, and/or `keywords`.
-- `word_mail_merge(templatePath, outputPath, dataJson, overwrite=false)`: replaces `{{token}}` placeholders; pass `overwrite=true` to regenerate into an existing output path.
+- `word_mail_merge(templatePath, outputPath, dataJson, overwrite=false)`: replaces `{{token}}` placeholders, also in headers, footers, notes and text boxes; pass `overwrite=true` to regenerate into an existing output path.
 
 Convert tools:
 
